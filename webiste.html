@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA VISION - AI Emotion Recognition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Import face-api.js -->
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glow-color-1: rgba(99, 102, 241, 0.8);
+            --glow-color-2: rgba(219, 39, 119, 0.8);
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #1f2937;
+            background-color: #f9fafb;
+        }
+        #background-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: -1;
+            overflow: hidden;
+            background: linear-gradient(-45deg, #f9fafb, #e5e7eb, #f3f4f6, #f9fafb);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+        .particle {
+            position: absolute;
+            bottom: -200px;
+            background-color: var(--glow-color-1);
+            border-radius: 50%;
+            opacity: 0.1;
+            animation: moveUp 10s linear infinite;
+        }
+        .particle:nth-child(2n) {
+            background-color: var(--glow-color-2);
+        }
+        @keyframes moveUp {
+            0% { transform: translateY(0) scale(1); opacity: 0.1; }
+            100% { transform: translateY(-120vh) scale(0.5); opacity: 0.5; }
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .header-font {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        .gradient-text {
+            background: linear-gradient(90deg, #6366f1, #d946ef);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.05),
+                         0 0 15px var(--glow-color-1),
+                         0 0 30px var(--glow-color-2);
+            letter-spacing: 2px;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+        .glow-border {
+            animation: pulseGlow 5s infinite alternate;
+        }
+        @keyframes pulseGlow {
+            from { box-shadow: 0 0 20px -5px var(--glow-color-1), 0 0 10px -5px var(--glow-color-2); }
+            to { box-shadow: 0 0 30px 0px var(--glow-color-1), 0 0 20px 0px var(--glow-color-2); }
+        }
+        video, canvas {
+            transform: scaleX(-1);
+        }
+        .loader {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #d946ef;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .control-btn {
+            background: linear-gradient(90deg, #eef2ff, #fdf2f8);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            color: #312e81;
+        }
+        .control-btn:hover {
+            box-shadow: 0 0 15px var(--glow-color-1), 0 0 10px var(--glow-color-2);
+            transform: translateY(-2px);
+            border-color: rgba(99, 102, 241, 0.5);
+        }
+        .step-card, .feature-card, .tech-card {
+            position: relative;
+            transition: transform 0.3s ease;
+        }
+        .step-card:hover, .feature-card:hover, .tech-card:hover {
+            transform: translateY(-5px);
+        }
+        .step-card::before, .feature-card::before, .tech-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border-radius: 0.75rem; /* rounded-xl */
+            border: 2px solid transparent;
+            background: linear-gradient(120deg, var(--glow-color-1), var(--glow-color-2)) border-box;
+            -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: destination-out;
+            mask-composite: exclude;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .step-card:hover::before, .feature-card:hover::before, .tech-card:hover::before {
+            opacity: 1;
+        }
+        .result-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            font-size: 1rem;
+        }
+        .result-label {
+            width: 120px;
+            text-align: left;
+            font-weight: 600;
+        }
+        .result-bar-container {
+            flex-grow: 1;
+            height: 12px;
+            background-color: rgba(0, 0, 0, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .result-bar {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.3s ease-in-out;
+            box-shadow: 0 0 8px currentColor;
+        }
+        #navbar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 50;
+            padding: 1rem 2rem;
+            transition: all 0.3s ease-in-out;
+            background: rgba(255, 255, 255, 0.0);
+            backdrop-filter: blur(0px);
+        }
+        #navbar.scrolled {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body class="antialiased">
+    
+    <div id="background-animation"></div>
+
+    <nav id="navbar">
+        <div class="container mx-auto flex justify-between items-center">
+            <a href="#" class="text-2xl font-bold header-font tracking-wider text-indigo-800">AURA VISION</a>
+            <div class="hidden md:flex space-x-8 font-semibold">
+                <a href="#try" class="hover:text-pink-500 transition-colors">Try AI</a>
+                <a href="#features" class="hover:text-pink-500 transition-colors">Features</a>
+                <a href="#how" class="hover:text-pink-500 transition-colors">How It Works</a>
+                <a href="#tech" class="hover:text-pink-500 transition-colors">Technology</a>
+                <a href="#contact" class="hover:text-pink-500 transition-colors">Contact</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Header Section -->
+    <header class="pt-32 pb-12 px-4 text-center">
+        <h1 class="text-5xl md:text-7xl font-bold gradient-text header-font">AURA VISION</h1>
+        <p class="mt-4 text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">Decoding the Language of the Face with Artificial Intelligence</p>
+    </header>
+
+    <main class="container mx-auto px-4 md:px-8">
+
+        <!-- Try the Tool Section -->
+        <section id="try" class="mb-24">
+            <h2 class="text-3xl font-bold text-center mb-12 header-font">TRY THE AI</h2>
+            <div class="glass-card rounded-2xl p-6 md:p-8 max-w-4xl mx-auto glow-border">
+                
+                <div id="loadingOverlay" class="absolute inset-0 bg-white/70 backdrop-blur-sm flex flex-col items-center justify-center rounded-2xl z-10">
+                    <div class="loader"></div>
+                    <p id="loadingText" class="mt-4 text-lg text-gray-700">Warming up the AI brain...</p>
+                </div>
+                
+                <!-- Controls -->
+                <div class="flex justify-center space-x-4 mb-6">
+                    <button id="webcamBtn" class="control-btn font-semibold py-3 px-6 rounded-full flex items-center space-x-2 focus:outline-none">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        <span>Use Webcam</span>
+                    </button>
+                    <button id="uploadBtn" class="control-btn font-semibold py-3 px-6 rounded-full flex items-center space-x-2 focus:outline-none">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        <span>Upload Image</span>
+                    </button>
+                </div>
+
+                <div class="relative aspect-video bg-gray-900 rounded-lg overflow-hidden flex items-center justify-center">
+                    <video id="webcamFeed" class="absolute w-full h-full object-cover hidden" autoplay playsinline></video>
+                    <img id="uploadedImage" src="" class="absolute w-full h-full object-contain hidden" alt="Uploaded content"/>
+                    <canvas id="overlayCanvas" class="absolute inset-0"></canvas>
+                    <div id="placeholder" class="text-center text-gray-500">
+                        <svg class="w-16 h-16 mx-auto" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true"><path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                        <p class="mt-2">Enable your webcam or upload an image</p>
+                    </div>
+                    <input type="file" id="fileInput" class="hidden" accept="image/*">
+                </div>
+
+                <div id="results" class="mt-6 bg-white/50 p-4 rounded-lg min-h-[150px]">
+                    <p class="text-gray-500">Detected emotions will appear here.</p>
+                </div>
+                 <div id="errorMessage" class="mt-4 text-center text-red-500 hidden"></div>
+            </div>
+        </section>
+
+        <!-- Features Section -->
+        <section id="features" class="mb-24">
+            <h2 class="text-3xl font-bold text-center mb-12 header-font">CORE FEATURES</h2>
+            <div class="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+                <!-- Feature 1 -->
+                <div class="p-6 glass-card rounded-xl feature-card text-center">
+                    <div class="flex items-center justify-center h-16 w-16 rounded-full bg-indigo-100 mx-auto mb-4 border border-indigo-200">
+                        <svg class="w-8 h-8 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2 header-font">Real-Time Analysis</h3>
+                    <p class="text-gray-600">Instantly analyze faces from a live webcam feed, providing immediate emotional feedback.</p>
+                </div>
+                <!-- Feature 2 -->
+                <div class="p-6 glass-card rounded-xl feature-card text-center">
+                    <div class="flex items-center justify-center h-16 w-16 rounded-full bg-pink-100 mx-auto mb-4 border border-pink-200">
+                        <svg class="w-8 h-8 text-pink-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2 header-font">Powered by Deep Learning</h3>
+                    <p class="text-gray-600">Leverages a robust, pre-trained neural network for reliable and nuanced emotion detection.</p>
+                </div>
+                <!-- Feature 3 -->
+                <div class="p-6 glass-card rounded-xl feature-card text-center">
+                    <div class="flex items-center justify-center h-16 w-16 rounded-full bg-indigo-100 mx-auto mb-4 border border-indigo-200">
+                        <svg class="w-8 h-8 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l-1-1m6-2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2h14z" /></svg>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2 header-font">Image & Video Ready</h3>
+                    <p class="text-gray-600">Works seamlessly with both static images and live video streams for flexible analysis.</p>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- How It Works Section -->
+        <section id="how" class="mb-24">
+            <h2 class="text-3xl font-bold text-center mb-12 header-font">HOW IT WORKS</h2>
+            <div class="grid md:grid-cols-3 gap-8 md:gap-12 max-w-5xl mx-auto">
+                <div class="text-center p-6 glass-card rounded-xl step-card">
+                    <div class="flex items-center justify-center h-16 w-16 rounded-full bg-indigo-100 mx-auto mb-4 border border-indigo-200">
+                        <svg class="w-8 h-8 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2 header-font">1. Data Input</h3>
+                    <p class="text-gray-600">Provide an image or a live webcam feed. The system accepts standard image formats and direct video streams.</p>
+                </div>
+                <div class="text-center p-6 glass-card rounded-xl step-card">
+                    <div class="flex items-center justify-center h-16 w-16 rounded-full bg-pink-100 mx-auto mb-4 border border-pink-200">
+                         <svg class="w-8 h-8 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2 header-font">2. Neural Network Processing</h3>
+                    <p class="text-gray-600">A Convolutional Neural Network (CNN) processes the input, extracts facial landmarks, and analyzes expressions.</p>
+                </div>
+                <div class="text-center p-6 glass-card rounded-xl step-card">
+                    <div class="flex items-center justify-center h-16 w-16 rounded-full bg-indigo-100 mx-auto mb-4 border border-indigo-200">
+                       <svg class="w-8 h-8 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2 header-font">3. Classification & Visualization</h3>
+                    <p class="text-gray-600">The model outputs probability scores for each emotion, which are then visualized on the input source.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Technology Stack -->
+        <section id="tech" class="mb-24">
+            <h2 class="text-3xl font-bold text-center mb-12 header-font">TECHNOLOGY STACK</h2>
+            <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-5xl mx-auto">
+                <div class="p-6 glass-card rounded-xl tech-card text-center">
+                    <h3 class="text-xl font-semibold mb-2 header-font text-indigo-700">face-api.js</h3>
+                    <p class="text-gray-600">The core JavaScript library for face detection and feature extraction in the browser.</p>
+                </div>
+                <div class="p-6 glass-card rounded-xl tech-card text-center">
+                    <h3 class="text-xl font-semibold mb-2 header-font text-pink-700">TensorFlow.js</h3>
+                    <p class="text-gray-600">Powers face-api.js, enabling high-performance ML model execution on the client-side.</p>
+                </div>
+                <div class="p-6 glass-card rounded-xl tech-card text-center">
+                    <h3 class="text-xl font-semibold mb-2 header-font text-indigo-700">CNN Models</h3>
+                    <p class="text-gray-600">Utilizes pre-trained models including TinyFaceDetector and FaceExpressionNet for analysis.</p>
+                </div>
+                <div class="p-6 glass-card rounded-xl tech-card text-center">
+                    <h3 class="text-xl font-semibold mb-2 header-font text-pink-700">Browser-Side AI</h3>
+                    <p class="text-gray-600">All processing is done on your device, ensuring data privacy and low latency.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Privacy Section -->
+        <section id="privacy" class="mb-24">
+            <div class="max-w-3xl mx-auto glass-card rounded-2xl p-8 flex items-center gap-8">
+                <div class="flex-shrink-0">
+                    <div class="flex items-center justify-center h-20 w-20 rounded-full bg-emerald-100 border border-emerald-200">
+                        <svg class="w-10 h-10 text-emerald-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.471a9 9 0 11-12.728 0A9 9 0 0118.382 7.529z" /></svg>
+                    </div>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold header-font">Privacy First</h2>
+                    <p class="text-gray-600 mt-2">Your privacy is paramount. All facial analysis is done entirely on your device in your browser. Your camera feed and any uploaded images are never sent to a server.</p>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- Contact Form Section -->
+        <section id="contact" class="mb-24">
+            <h2 class="text-3xl font-bold text-center mb-8 header-font">GET IN TOUCH</h2>
+            <form class="max-w-xl mx-auto glass-card rounded-2xl p-8">
+                <div class="mb-6">
+                    <label for="name" class="block mb-2 text-sm font-medium text-gray-700">Your Name</label>
+                    <input type="text" id="name" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5" placeholder="John Doe" required>
+                </div>
+                <div class="mb-6">
+                    <label for="email" class="block mb-2 text-sm font-medium text-gray-700">Your Email</label>
+                    <input type="email" id="email" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5" placeholder="name@company.com" required>
+                </div>
+                <div class="mb-6">
+                    <label for="message" class="block mb-2 text-sm font-medium text-gray-700">Your Message</label>
+                    <textarea id="message" rows="4" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5" placeholder="Leave a comment..."></textarea>
+                </div>
+                <button type="submit" class="w-full control-btn text-indigo-900 font-medium rounded-full text-sm px-5 py-3 text-center">Send Message</button>
+            </form>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-8 border-t border-gray-200">
+        <p class="text-gray-500">&copy; 2025 AURA VISION. All rights reserved.</p>
+    </footer>
+
+    <!-- REAL AI JavaScript -->
+    <script>
+        const webcamBtn = document.getElementById('webcamBtn');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        const webcamFeed = document.getElementById('webcamFeed');
+        const uploadedImage = document.getElementById('uploadedImage');
+        const placeholder = document.getElementById('placeholder');
+        const resultsDiv = document.getElementById('results');
+        const canvas = document.getElementById('overlayCanvas');
+        const ctx = canvas.getContext('2d');
+        const errorMessage = document.getElementById('errorMessage');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.getElementById('loadingText');
+        const navbar = document.getElementById('navbar');
+        const background = document.getElementById('background-animation');
+
+        let currentStream;
+        let animationFrameId;
+        let modelsLoaded = false;
+
+        // --- MODEL LOADING ---
+        async function loadModels() {
+            const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+            try {
+                loadingText.textContent = 'Loading Face Detector...';
+                await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+
+                loadingText.textContent = 'Loading Facial Landmarks Model...';
+                await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+                
+                loadingText.textContent = 'Loading Emotion Recognition Model...';
+                await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+
+                modelsLoaded = true;
+                loadingOverlay.classList.add('hidden');
+                resultsDiv.innerHTML = '<p class="text-gray-500">✅ AI is ready. Start your webcam or upload an image.</p>';
+            } catch (e) {
+                loadingText.textContent = 'Oops! Failed to load AI models.'
+                displayError("Please check your connection and refresh the page.");
+                console.error("Model loading error:", e);
+            }
+        }
+        
+        loadModels();
+
+        // --- UTILITY FUNCTIONS ---
+        function stopAll() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            webcamFeed.classList.add('hidden');
+            webcamFeed.srcObject = null;
+            uploadedImage.classList.add('hidden');
+            uploadedImage.src = '';
+            placeholder.classList.remove('hidden');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            resultsDiv.innerHTML = '<p class="text-gray-500">Detected emotions will appear here.</p>';
+            errorMessage.classList.add('hidden');
+        }
+
+        function displayError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+        }
+
+        function getEmotionDetails(emotion) {
+            const emotionMap = {
+                neutral: { emoji: '😐', color: '#6b7280' },
+                happy: { emoji: '😄', color: '#f59e0b' },
+                sad: { emoji: '😢', color: '#3b82f6' },
+                angry: { emoji: '😠', color: '#ef4444' },
+                disgusted: { emoji: '🤢', color: '#10b981' },
+                surprised: { emoji: '😮', color: '#ec4899' }
+            };
+            return emotionMap[emotion] || emotionMap.neutral;
+        }
+        
+        // --- EVENT LISTENERS ---
+        webcamBtn.addEventListener('click', async () => {
+            if (!modelsLoaded) {
+                displayError("AI Models are still loading, please wait.");
+                return;
+            }
+            stopAll();
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                webcamFeed.srcObject = currentStream;
+                webcamFeed.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } catch (err) {
+                displayError('Could not access webcam. Please check permissions.');
+                stopAll();
+            }
+        });
+        
+        uploadBtn.addEventListener('click', () => {
+             if (!modelsLoaded) {
+                displayError("AI Models are still loading, please wait.");
+                return;
+            }
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            stopAll();
+            const imageURL = URL.createObjectURL(file);
+            uploadedImage.src = imageURL;
+            uploadedImage.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+            uploadedImage.onload = () => {
+                canvas.width = uploadedImage.clientWidth;
+                canvas.height = uploadedImage.clientHeight;
+                detectFaces(uploadedImage);
+            };
+        });
+        
+        async function runDetectionLoop() {
+            if (webcamFeed.srcObject && !webcamFeed.paused) {
+                await detectFaces(webcamFeed);
+                animationFrameId = requestAnimationFrame(runDetectionLoop);
+            }
+        }
+
+        webcamFeed.addEventListener('play', () => {
+            canvas.width = webcamFeed.clientWidth;
+            canvas.height = webcamFeed.clientHeight;
+            runDetectionLoop();
+        });
+
+        async function detectFaces(input) {
+            if (!modelsLoaded || (input.paused && input.srcObject) || (input.complete === false)) return;
+            
+            const detections = await faceapi.detectAllFaces(input, new faceapi.TinyFaceDetectorOptions())
+                .withFaceLandmarks()
+                .withFaceExpressions();
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (detections.length === 0) {
+                resultsDiv.innerHTML = '<p class="text-gray-500">Searching for faces...</p>';
+                return;
+            }
+
+            const resizedDetections = faceapi.resizeResults(detections, { width: canvas.width, height: canvas.height });
+            let resultsHTML = '';
+            
+            if (resizedDetections.length > 0) {
+                 const sortedEmotions = Object.entries(resizedDetections[0].expressions).sort(([,a],[,b]) => b - a);
+                 const topEmotion = sortedEmotions[0][0];
+                 
+                 const topEmotionDetails = getEmotionDetails(topEmotion);
+                 if(topEmotionDetails) {
+                    resultsHTML += `<h3 class="text-lg font-bold mb-3 text-center" style="color: ${topEmotionDetails.color};">
+                        Primary Emotion: ${topEmotionDetails.emoji} ${topEmotion.charAt(0).toUpperCase() + topEmotion.slice(1)}
+                    </h3>`;
+                 }
+                
+                 resizedDetections.forEach(detection => {
+                    const box = detection.detection.box;
+                    const primaryEmotion = Object.keys(detection.expressions).reduce((a, b) => detection.expressions[a] > detection.expressions[b] ? a : b);
+                    const { emoji, color } = getEmotionDetails(primaryEmotion);
+
+                    if (emoji && color) {
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 3;
+                        ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+                        ctx.fillStyle = color;
+                        ctx.font = 'bold 18px Inter';
+                        const text = `${emoji} ${primaryEmotion}`;
+                        ctx.fillText(text, box.x, box.y > 20 ? box.y - 8 : 20);
+                    }
+                 });
+                
+                 sortedEmotions.forEach(([emotion, confidence]) => {
+                    const details = getEmotionDetails(emotion);
+                    if (details) {
+                        resultsHTML += `
+                            <div class="result-item">
+                                <div class="result-label" style="color: ${details.color};">
+                                    ${details.emoji} ${emotion.charAt(0).toUpperCase() + emotion.slice(1)}
+                                </div>
+                                <div class="result-bar-container">
+                                    <div class="result-bar" style="width: ${confidence * 100}%; background-color: ${details.color};"></div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                 });
+            }
+
+            if (resultsHTML) {
+                resultsDiv.innerHTML = resultsHTML;
+            }
+        }
+
+        // --- UI Effects ---
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+        
+        function createParticles() {
+            const particleCount = 20;
+            for(let i = 0; i < particleCount; i++) {
+                let particle = document.createElement('span');
+                particle.className = 'particle';
+                let size = Math.random() * 80 + 20;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                particle.style.left = `${Math.random() * 100}%`;
+                particle.style.animationDuration = `${Math.random() * 10 + 8}s`;
+                particle.style.animationDelay = `${Math.random() * 5}s`;
+                background.appendChild(particle);
+            }
+        }
+        createParticles();
+
+    </script>
+</body>
+</html>
